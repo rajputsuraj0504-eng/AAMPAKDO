@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>आम पकड़ो</title>
+<meta name="claude:search" content="आम पकड़ो एक सरल ब्राउज़र गेम है। ऊपर से गिरते आमों को टोकरी से पकड़ें और मिर्च से बचें। माउस, उँगली या तीर वाली कुंजियों से खेलें। यह कैच-द-फ्रूट आर्केड गेम जैसा है।">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
+<style>
+:root{
+  --bg:#f3efe6;--ink:#1d2b2f;--panel:#fffaf0;--line:#d8cfba;--sky:#fdf0c8;--ground:#6a994e;
+  --accent:#e8892b;--chili:#c8344a;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101c24;--ink:#f1ead7;--panel:#182b36;--line:#2c4452;--sky:#16303d;--ground:#3f6b3a;--accent:#f4b942;--chili:#ff5c73;}}
+:root[data-theme="dark"]{--bg:#101c24;--ink:#f1ead7;--panel:#182b36;--line:#2c4452;--sky:#16303d;--ground:#3f6b3a;--accent:#f4b942;--chili:#ff5c73;}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Baloo 2","Noto Sans Devanagari","Mangal",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px;box-sizing:border-box;overflow:hidden}
+h1{margin:0;font-size:1.5rem;font-weight:700}
+.bar{display:flex;gap:18px;font-size:1.1rem;font-weight:700;width:min(100%,420px);justify-content:space-between}
+.wrap{position:relative;width:min(100%,420px);max-height:70vh;aspect-ratio:3/4;border:2px solid var(--line);border-radius:14px;overflow:hidden;background:var(--sky)}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:color-mix(in srgb,var(--panel) 88%,transparent);text-align:center;padding:20px}
+.over h2{margin:0;font-size:1.6rem}
+.over p{margin:0;max-width:30ch}
+button{font:inherit;font-weight:700;font-size:1.1rem;background:var(--accent);color:#1d2b2f;border:0;border-radius:10px;padding:8px 26px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<h1>आम पकड़ो 🥭</h1>
+<div class="bar"><span>अंक: <b id="sc">0</b></span><span>सर्वोच्च: <b id="hi">0</b></span><span id="lv">❤️❤️❤️</span></div>
+<div class="wrap">
+  <canvas id="c" width="360" height="480"></canvas>
+  <div class="over" id="ov">
+    <h2 id="ot">खेल शुरू करें</h2>
+    <p id="om">टोकरी से आम पकड़ें। मिर्च 🌶️ से बचें। माउस, उँगली या ← → कुंजियों से टोकरी चलाएँ।</p>
+    <button id="go">खेलें</button>
+  </div>
+</div>
+<script>
+(function(){
+  var cv=document.getElementById('c'),cx=cv.getContext('2d'),W=360,H=480;
+  var sc=document.getElementById('sc'),hiEl=document.getElementById('hi'),lv=document.getElementById('lv');
+  var ov=document.getElementById('ov'),ot=document.getElementById('ot'),om=document.getElementById('om'),go=document.getElementById('go');
+  var hi=0;try{hi=+localStorage.getItem('mango-hi')||0}catch(e){}
+  hiEl.textContent=hi;
+  var basket,items,score,lives,t,spawn,running=false,keys={};
+  function reset(){basket={x:W/2,w:76,h:22};items=[];score=0;lives=3;t=0;spawn=0;draw_ui()}
+  function draw_ui(){sc.textContent=score;lv.textContent=lives>0?'❤️'.repeat(lives):'—'}
+  function start(){reset();running=true;ov.classList.add('hide');last=performance.now();requestAnimationFrame(loop)}
+  function end(){
+    running=false;
+    if(score>hi){hi=score;hiEl.textContent=hi;try{localStorage.setItem('mango-hi',hi)}catch(e){}}
+    ot.textContent='खेल खत्म';
+    om.textContent='आपके अंक: '+score+(score>=hi&&score>0?' — नया रिकॉर्ड!':'');
+    go.textContent='फिर से खेलें';ov.classList.remove('hide');go.focus();
+  }
+  function setX(clientX){var r=cv.getBoundingClientRect();basket.x=(clientX-r.left)/r.width*W}
+  cv.addEventListener('pointermove',function(e){setX(e.clientX)});
+  cv.addEventListener('pointerdown',function(e){setX(e.clientX)});
+  addEventListener('keydown',function(e){keys[e.key]=true;if(e.key==='ArrowLeft'||e.key==='ArrowRight')e.preventDefault()});
+  addEventListener('keyup',function(e){keys[e.key]=false});
+  go.addEventListener('click',start);
+  var last=0;
+  function loop(now){
+    if(!running)return;
+    var dt=Math.min(40,now-last)/16.67;last=now;t+=dt;
+    if(keys.ArrowLeft)basket.x-=6*dt;
+    if(keys.ArrowRight)basket.x+=6*dt;
+    basket.x=Math.max(basket.w/2,Math.min(W-basket.w/2,basket.x));
+    var level=1+score/10;
+    spawn-=dt;
+    if(spawn<=0){
+      spawn=Math.max(18,55-level*4);
+      items.push({x:20+Math.random()*(W-40),y:-20,v:(1.6+level*0.28)*(0.85+Math.random()*0.3),bad:Math.random()<0.25});
+    }
+    var by=H-50;
+    for(var i=items.length-1;i>=0;i--){
+      var it=items[i];it.y+=it.v*dt;
+      if(it.y>by-10&&it.y<by+14&&Math.abs(it.x-basket.x)<basket.w/2+6){
+        items.splice(i,1);
+        if(it.bad){lives--}else{score++}
+        draw_ui();
+        if(lives<=0){render();end();return}
+      }else if(it.y>H+20){
+        items.splice(i,1);
+        if(!it.bad){lives--;draw_ui();if(lives<=0){render();end();return}}
+      }
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+  function emoji(ch,x,y,s){cx.font=s+'px serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(ch,x,y)}
+  function render(){
+    var cs=getComputedStyle(document.documentElement);
+    cx.clearRect(0,0,W,H);
+    cx.fillStyle=cs.getPropertyValue('--ground');cx.fillRect(0,H-26,W,26);
+    for(var i=0;i<items.length;i++){var it=items[i];emoji(it.bad?'🌶️':'🥭',it.x,it.y,34)}
+    var by=H-50;
+    cx.fillStyle='#a9692f';
+    cx.beginPath();cx.moveTo(basket.x-basket.w/2,by);cx.lineTo(basket.x+basket.w/2,by);
+    cx.lineTo(basket.x+basket.w/2-10,by+basket.h);cx.lineTo(basket.x-basket.w/2+10,by+basket.h);cx.closePath();cx.fill();
+    cx.fillStyle='#7d4a1c';cx.fillRect(basket.x-basket.w/2-3,by-3,basket.w+6,6);
+  }
+  reset();render();
+})();
+</script>
+</body>
+</html>
